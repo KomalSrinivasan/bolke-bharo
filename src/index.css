@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+body {
+  background: #f6f1e7;
+  color: #1c1917;
+  font-family: system-ui, "Noto Sans Telugu", "Noto Sans Devanagari", sans-serif;
+}
