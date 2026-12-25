@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-export const lang = v.union(v.literal("te-IN"), v.literal("hi-IN"));
+export const lang = v.string(); // checked against lib/languages.ts
 
 export default defineSchema({
   sessions: defineTable({ formId: v.string(), lang }),

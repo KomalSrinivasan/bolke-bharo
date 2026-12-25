@@ -3,8 +3,8 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
+import { languages, type Lang } from "../convex/lib/languages";
 
-type Lang = "te-IN" | "hi-IN";
 type Route = { page: "home" } | { page: "fill" | "watch"; id: Id<"sessions"> };
 
 function parse(hash: string): Route {
@@ -23,7 +23,7 @@ export default function App() {
     <main className="mx-auto max-w-6xl p-4">
       <header className="mb-4 flex items-baseline gap-3">
         <a href="#/" className="text-2xl font-bold">Bolke Bharo</a>
-        <span className="text-stone-600">fill a paper form by speaking Telugu or Hindi</span>
+        <span className="text-stone-600">fill a paper form by speaking any Indian language or English</span>
       </header>
       {route.page === "home" ? <Home /> : <Form id={route.id} watch={route.page === "watch"} />}
     </main>
@@ -39,9 +39,13 @@ function Home() {
   return (
     <div className="space-y-4">
       <p>Pick your language. The form asks one question at a time; answer aloud, hear it read back, then confirm.</p>
-      <div className="flex gap-3">
-        <button className="rounded bg-orange-700 px-5 py-3 text-lg text-white" onClick={() => void start("te-IN")}>తెలుగు</button>
-        <button className="rounded bg-orange-700 px-5 py-3 text-lg text-white" onClick={() => void start("hi-IN")}>हिन्दी</button>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6">
+        {languages.map((l) => (
+          <button key={l.code} className="rounded bg-orange-700 px-3 py-3 text-white" onClick={() => void start(l.code)}>
+            <span className="block text-lg">{l.native}</span>
+            <span className="block text-xs opacity-80">{l.name}{l.voice ? "" : " · text questions"}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -81,7 +85,7 @@ function Form({ id, watch }: { id: Id<"sessions">; watch: boolean }) {
           <p>Watching live. Fields turn yellow when heard and green when the speaker confirms them.</p>
         ) : (
           <>
-            <Turn id={id} lang={data.session.lang} field={data.fields[active]} onNext={() => setActive((active + 1) % data.fields.length)} />
+            <Turn id={id} lang={data.session.lang as Lang} voice={data.voice} confirmPhrase={data.confirmPhrase} field={data.fields[active]} onNext={() => setActive((active + 1) % data.fields.length)} />
             <p className="text-sm">
               Share with family to watch live: <a className="underline" href={`#/watch/${id}`} target="_blank">watch link</a>
             </p>
@@ -102,7 +106,7 @@ function Form({ id, watch }: { id: Id<"sessions">; watch: boolean }) {
 
 type FieldRow = NonNullable<ReturnType<typeof useQuery<typeof api.sessions.get>>>["fields"][number];
 
-function Turn({ id, lang, field, onNext }: { id: Id<"sessions">; lang: Lang; field: FieldRow; onNext: () => void }) {
+function Turn({ id, lang, voice, confirmPhrase, field, onNext }: { id: Id<"sessions">; lang: Lang; voice: boolean; confirmPhrase: string; field: FieldRow; onNext: () => void }) {
   const answer = useAction(api.voice.answer);
   const speak = useAction(api.voice.speak);
   const typeAnswer = useMutation(api.sessions.typeAnswer);
@@ -141,12 +145,12 @@ function Turn({ id, lang, field, onNext }: { id: Id<"sessions">; lang: Lang; fie
   };
 
   const a = field.answer;
-  const readback = lang === "te-IN" ? `${field.key}: ${a?.value}. ఇది సరైనదేనా?` : `${field.key}: ${a?.value}. क्या यह सही है?`;
+  const readback = `${a?.value}. ${confirmPhrase}`;
   return (
     <div className="space-y-3 rounded border border-stone-300 bg-white p-4">
-      <p className="text-xl">{field.ask[lang]}</p>
+      <p className="text-xl" dir="auto">{field.ask}</p>
       <div className="flex flex-wrap gap-2">
-        <button className="rounded border px-3 py-2" disabled={!!busy && busy !== "Recording"} onClick={() => void play(field.ask[lang])}>🔊 Ask</button>
+        {voice && <button className="rounded border px-3 py-2" disabled={!!busy && busy !== "Recording"} onClick={() => void play(field.ask)}>🔊 Ask</button>}
         <button className="rounded bg-orange-700 px-4 py-2 text-white" disabled={!!busy && busy !== "Recording"} onClick={() => void toggleRecord()}>
           {busy === "Recording" ? "■ Stop" : "🎤 Answer"}
         </button>
@@ -158,7 +162,7 @@ function Turn({ id, lang, field, onNext }: { id: Id<"sessions">; lang: Lang; fie
         <div className="space-y-2">
           <p>Heard <b>{a.value}</b> from "{a.quote}"</p>
           <div className="flex gap-2">
-            <button className="rounded border px-3 py-2" onClick={() => void play(readback)}>🔁 Read back</button>
+            {voice && <button className="rounded border px-3 py-2" onClick={() => void play(readback)}>🔁 Read back</button>}
             <button className="rounded bg-green-700 px-3 py-2 text-white" onClick={() => void confirm({ sessionId: id, field: field.key }).then(onNext)}>✓ Correct</button>
           </div>
         </div>

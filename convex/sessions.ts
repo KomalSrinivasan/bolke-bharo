@@ -3,6 +3,8 @@ import { internalMutation, internalQuery, mutation, query } from "./_generated/s
 import { lang } from "./schema";
 import { forms, type FormId } from "./lib/forms";
 import { checkValue } from "./lib/checks";
+import { language } from "./lib/languages";
+import questions from "./lib/questions.json";
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { components } from "./_generated/api";
 
@@ -22,6 +24,7 @@ export const create = mutation({
   args: { formId: v.string(), lang },
   handler: async (ctx, { formId, lang }) => {
     if (!(formId in forms)) throw new Error("unknown form");
+    if (!language(lang)) throw new Error("unsupported language");
     return await ctx.db.insert("sessions", { formId, lang });
   },
 });
@@ -32,6 +35,7 @@ export const get = query({
     const session = await ctx.db.get("sessions", sessionId);
     if (!session) return null;
     const form = forms[session.formId as FormId];
+    const q = (questions as Record<string, Record<string, string>>)[session.lang] ?? questions["en-IN"];
     const fields = await Promise.all(
       form.fields.map(async (f) => {
         // ponytail: scans this field's attempts newest-first; fine for tens of retries per field
@@ -42,10 +46,10 @@ export const get = query({
           .take(20);
         const answer = attempts.find((a) => a.value) ?? null;
         const rejected = attempts[0] && !attempts[0].value ? attempts[0] : null;
-        return { ...f, answer, rejected };
+        return { ...f, ask: q[f.key] ?? f.key, answer, rejected };
       }),
     );
-    return { session, title: form.title, image: form.image, fields };
+    return { session, title: form.title, image: form.image, fields, confirmPhrase: q._confirm, voice: !!language(session.lang)?.voice };
   },
 });
 
