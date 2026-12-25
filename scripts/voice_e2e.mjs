@@ -4,7 +4,7 @@ import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
 import fs from "node:fs";
 const key = fs.readFileSync(process.env.HOME + "/.config/sarvam/sarvam.env", "utf8").match(/^SARVAM_API_KEY=(sk\S+)/m)[1].replace(/["']/g, "");
-const url = fs.readFileSync(".env.local", "utf8").match(/^VITE_CONVEX_URL=(\S+)/m)[1];
+const url = process.env.CONVEX_URL ?? fs.readFileSync(".env.local", "utf8").match(/^VITE_CONVEX_URL=(\S+)/m)[1];
 const c = new ConvexHttpClient(url);
 const cases = [
   ["te-IN", "kavitha_te_conversation", "Mobile No.", "నా మొబైల్ నంబర్ 98490 12345"],
